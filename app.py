@@ -5,7 +5,7 @@ from mysql.connector import Error
 DB_CONFIG = {
     "host": "127.0.0.1",
     "user": "root",
-    "password": "finance123",
+    "password": "YOUR_PASSWORD",
     "database": "finance_tracker",
 }
 

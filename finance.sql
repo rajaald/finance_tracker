@@ -5,6 +5,8 @@ CREATE DATABASE IF NOT EXISTS finance_tracker
 USE finance_tracker;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS transaction_tags;
+DROP TABLE IF EXISTS tags;
 DROP TABLE IF EXISTS budget_alerts;
 DROP TABLE IF EXISTS budgets;
 DROP TABLE IF EXISTS transactions;
@@ -95,6 +97,24 @@ CREATE TABLE budget_alerts (
   CONSTRAINT fk_alert_category
     FOREIGN KEY (category_id) REFERENCES categories(category_id)
     ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- Many-to-many: one transaction can have many tags, one tag can be on many transactions.
+CREATE TABLE tags (
+  tag_id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL UNIQUE
+) ENGINE=InnoDB;
+
+CREATE TABLE transaction_tags (
+  transaction_id INT NOT NULL,
+  tag_id INT NOT NULL,
+  PRIMARY KEY (transaction_id, tag_id),
+  CONSTRAINT fk_tt_transaction
+    FOREIGN KEY (transaction_id) REFERENCES transactions(transaction_id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_tt_tag
+    FOREIGN KEY (tag_id) REFERENCES tags(tag_id)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 INSERT INTO users (name, email) VALUES ('Raja', 'raja@example.com');
@@ -240,6 +260,19 @@ CALL add_transaction(1, 1, (SELECT category_id FROM categories WHERE name='Food'
 CALL add_transaction(1, 1, (SELECT category_id FROM categories WHERE name='Transport' LIMIT 1),     'expense',   690.00, '2026-03-03 08:15:00', 'Monthly bus card');
 CALL add_transaction(1, 1, (SELECT category_id FROM categories WHERE name='Subscriptions' LIMIT 1), 'expense',   129.00, '2026-03-10 12:00:00', 'Music streaming');
 
+-- Tags and the many-to-many links between transactions and tags.
+INSERT INTO tags (name) VALUES ('Essential'), ('Recurring'), ('Social'), ('Weekend');
+
+INSERT INTO transaction_tags (transaction_id, tag_id)
+SELECT t.transaction_id, g.tag_id
+FROM transactions t
+JOIN tags g
+  ON (g.name = 'Essential' AND t.description IN ('Rent January', 'Rent March', 'Groceries', 'Monthly bus card'))
+  OR (g.name = 'Recurring' AND t.description IN ('Rent January', 'Rent March', 'Monthly bus card', 'Music streaming'))
+  OR (g.name = 'Social'    AND t.description IN ('Restaurant', 'Cinema'))
+  OR (g.name = 'Weekend'   AND t.description = 'Cinema')
+WHERE t.user_id = 1;
+
 
 SELECT t.transaction_id, t.occurred_at, a.name AS account, c.name AS category,
        t.type, t.amount, t.description
@@ -295,4 +328,17 @@ JOIN categories c ON ba.category_id = c.category_id
 WHERE ba.user_id = 1
 ORDER BY ba.created_at DESC;
 
+SELECT g.name AS tag, COUNT(*) AS transactions, SUM(t.amount) AS spent
+FROM tags g
+JOIN transaction_tags tt ON g.tag_id = tt.tag_id
+JOIN transactions t ON tt.transaction_id = t.transaction_id
+WHERE t.user_id = 1 AND t.type = 'expense'
+GROUP BY g.tag_id, g.name
+ORDER BY spent DESC;
+
 SHOW TABLES;
+
+USE finance_tracker;
+SHOW TABLES;
+SELECT * FROM tags;
+SELECT COUNT(*) FROM transaction_tags;

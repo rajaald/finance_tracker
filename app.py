@@ -1,3 +1,4 @@
+import os
 import mysql.connector
 from mysql.connector import Error
 
@@ -5,7 +6,7 @@ from mysql.connector import Error
 DB_CONFIG = {
     "host": "127.0.0.1",
     "user": "root",
-    "password": "YOUR_PASSWORD",
+    "password": os.getenv("DB_PASSWORD", ""),
     "database": "finance_tracker",
 }
 
@@ -197,6 +198,55 @@ def q5_show_alerts(conn):
     print()
 
 
+def q6_spending_by_tag(conn):
+    sql = """
+    SELECT
+        g.name AS tag,
+        COUNT(*) AS transactions,
+        SUM(t.amount) AS spent
+    FROM tags g
+    JOIN transaction_tags tt
+        ON g.tag_id = tt.tag_id
+    JOIN transactions t
+        ON tt.transaction_id = t.transaction_id
+    WHERE t.user_id = %s
+      AND t.type = 'expense'
+    GROUP BY g.tag_id, g.name
+    ORDER BY spent DESC;
+    """
+
+    user_id = int(input("User id (ex 1): "))
+
+    cur = conn.cursor()
+    cur.execute(sql, (user_id,))
+    rows = cur.fetchall()
+
+    print("\n--- Spending per tag ---")
+
+    for row in rows:
+        print(row)
+
+    cur.close()
+    print()
+
+
+def add_tag_to_transaction(conn):
+    sql = """
+    INSERT INTO transaction_tags (transaction_id, tag_id)
+    VALUES (%s, %s);
+    """
+
+    transaction_id = int(input("transaction_id (ex 2): "))
+    tag_id = int(input("tag_id (ex 3): "))
+
+    cur = conn.cursor()
+    cur.execute(sql, (transaction_id, tag_id))
+    conn.commit()
+    cur.close()
+
+    print("Tag added to transaction.\n")
+
+
 def add_transaction(conn):
     print(
         "\nAdd transaction "
@@ -269,6 +319,8 @@ def main():
             print("4) Account balances (Q3)")
             print("5) Budget vs spent (Q4)")
             print("6) Show alerts (Q5)")
+            print("7) Spending per tag (Q6)")
+            print("8) Add tag to transaction")
             print("0) Exit")
 
             choice = input("Choose: ").strip()
@@ -290,6 +342,12 @@ def main():
 
             elif choice == "6":
                 q5_show_alerts(conn)
+
+            elif choice == "7":
+                q6_spending_by_tag(conn)
+
+            elif choice == "8":
+                add_tag_to_transaction(conn)
 
             elif choice == "0":
                 break
